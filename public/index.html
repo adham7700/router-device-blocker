@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Router Control</title>
+<style>
+  :root {
+    --bg: #12151a; --panel: #1a1e25; --panel2: #222731; --line: #2d3441;
+    --text: #e9e7e2; --muted: #8e97a6;
+    --accent: #6ea8ff; --ok: #5dd39e; --warn: #f2b84b; --bad: #ff6b6b; --violet: #b69cff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+  button, input, select { font: inherit; color: inherit; }
+  button { border: 1px solid var(--line); background: var(--panel2); padding: 6px 11px; border-radius: 7px; cursor: pointer; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .primary { background: var(--accent); color: #0b1220; border-color: var(--accent); font-weight: 600; }
+  .danger { background: var(--bad); color: #2a0707; border-color: var(--bad); font-weight: 600; }
+  .good { background: var(--ok); color: #06251a; border-color: var(--ok); font-weight: 600; }
+  .quiet { background: transparent; }
+  input[type=text], input[type=search], select { background: var(--panel); border: 1px solid var(--line); border-radius: 7px; padding: 7px 10px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 18px 16px 90px; }
+
+  .top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .top h1 { font-size: 1.25rem; margin: 0; }
+  .top small { color: var(--muted); }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); display: inline-block; margin-right: 6px; }
+  .dot.on { background: var(--ok); } .dot.err { background: var(--bad); }
+
+  .line { display: grid; grid-template-columns: 1.6fr 1fr; gap: 12px; margin-bottom: 14px; }
+  @media (max-width: 760px) { .line { grid-template-columns: 1fr; } }
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }
+  .speeds { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .big { font-size: 1.7rem; font-weight: 700; letter-spacing: -.02em; }
+  .unit { font-size: .85rem; color: var(--muted); font-weight: 400; }
+  .meter { height: 6px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin-top: 6px; }
+  .meter i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+  .meter.up i { background: var(--violet); }
+  .spark { width: 100%; height: 46px; margin-top: 10px; display: block; }
+  .facts { display: grid; gap: 7px; align-content: start; }
+  .facts div { display: flex; justify-content: space-between; gap: 10px; }
+  .facts span:first-child { color: var(--muted); }
+
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .bar .grow { flex: 1; min-width: 180px; }
+  .chips { display: inline-flex; gap: 4px; }
+  .chip { border-radius: 999px; padding: 5px 12px; background: transparent; }
+  .chip.on { background: var(--panel2); border-color: var(--accent); }
+  .chip b { color: var(--muted); font-weight: 400; margin-left: 5px; }
+
+  .group-h { margin: 18px 0 8px; color: var(--muted); font-size: .85rem; display: flex; gap: 8px; align-items: center; cursor: default; }
+  .group-h.fold { cursor: pointer; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-bottom: 8px; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
+  .card.blocked { border-left: 3px solid var(--bad); }
+  .card.limited { border-left: 3px solid var(--warn); }
+  .card.pending { opacity: .65; }
+  .card.offline { opacity: .7; }
+  .ico { width: 38px; height: 38px; border-radius: 10px; background: var(--panel2); display: grid; place-items: center; font-size: 1.2rem; }
+  .name { font-weight: 600; display: flex; gap: 7px; align-items: center; flex-wrap: wrap; }
+  .name .edit { padding: 0 5px; border: 0; background: none; color: var(--muted); }
+  .meta { color: var(--muted); font-size: .8rem; display: flex; gap: 12px; flex-wrap: wrap; margin-top: 3px; }
+  .mono { font-family: Consolas, ui-monospace, monospace; }
+  .tag { font-size: .72rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); }
+  .t-bad { color: var(--bad); border-color: var(--bad); } .t-warn { color: var(--warn); border-color: var(--warn); }
+  .t-vio { color: var(--violet); border-color: var(--violet); } .t-ok { color: var(--ok); border-color: var(--ok); }
+  .t-mute { color: var(--muted); }
+  .sig { display: inline-flex; gap: 2px; align-items: flex-end; height: 12px; vertical-align: middle; }
+  .sig i { width: 3px; background: var(--line); border-radius: 1px; }
+  .sig i.f { background: var(--ok); }
+  .sig.mid i.f { background: var(--warn); } .sig.low i.f { background: var(--bad); }
+  .acts { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+  @media (max-width: 760px) { .card { grid-template-columns: auto 1fr; } .acts { grid-column: 1 / -1; justify-content: flex-start; } }
+  .empty { text-align: center; color: var(--muted); padding: 28px; border: 1px dashed var(--line); border-radius: 12px; }
+
+  #bulk { position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 14px; display: none; gap: 8px; align-items: center; flex-wrap: wrap; box-shadow: 0 10px 30px #0008; z-index: 20; max-width: 96vw; }
+  #bulk.show { display: flex; }
+
+  .back { position: fixed; inset: 0; background: #000a; display: none; place-items: center; padding: 14px; z-index: 50; }
+  .back.open { display: grid; }
+  .modal { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; width: 100%; max-width: 480px; padding: 18px; max-height: 92vh; overflow: auto; }
+  .modal h3 { margin: 0 0 2px; }
+  .sec { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin-top: 12px; }
+  .sec h4 { margin: 0 0 8px; font-size: .9rem; }
+  .sl { display: flex; justify-content: space-between; margin: 8px 0 2px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .sites { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 8px; }
+  .sites label, .inl { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  #toasts { position: fixed; top: 14px; right: 14px; display: grid; gap: 8px; z-index: 60; max-width: 360px; }
+  .toast { background: var(--panel2); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 9px; padding: 9px 12px; display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+  .toast.ok { border-left-color: var(--ok); } .toast.err { border-left-color: var(--bad); } .toast.warn { border-left-color: var(--warn); }
+  .log { max-height: 220px; overflow: auto; font-size: .8rem; color: var(--muted); display: grid; gap: 4px; margin-top: 8px; font-family: Consolas, ui-monospace, monospace; white-space: pre-wrap; }
+  .log b { color: var(--text); font-weight: 500; }
+  details > summary { cursor: pointer; color: var(--muted); }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="top">
+    <div>
+      <h1>Router Control</h1>
+      <small><span class="dot" id="conn"></span><span id="connText">Connecting...</span></small>
+    </div>
+    <div class="row">
+      <label class="inl"><input type="checkbox" id="auto" /> Auto refresh (5s)</label>
+      <button id="refreshBtn" class="primary">Refresh</button>
+    </div>
+  </div>
+
+  <div class="line">
+    <div class="box">
+      <div class="speeds">
+        <div>
+          <div class="unit">Download now</div>
+          <div class="big" id="rx">--<span class="unit"> Mbps</span></div>
+          <div class="meter"><i id="rxBar"></i></div>
+          <div class="unit" id="rxSub"></div>
+        </div>
+        <div>
+          <div class="unit">Upload now</div>
+          <div class="big" id="tx">--<span class="unit"> Mbps</span></div>
+          <div class="meter up"><i id="txBar"></i></div>
+          <div class="unit" id="txSub"></div>
+        </div>
+      </div>
+      <svg class="spark" id="spark" viewBox="0 0 300 46" preserveAspectRatio="none" aria-label="Download history"></svg>
+    </div>
+    <div class="box facts">
+      <div><span>Line capacity</span><span id="cap">--</span></div>
+      <div><span>Devices online</span><span id="onl">--</span></div>
+      <div><span>Under control</span><span id="ctl">--</span></div>
+      <div><span>QoS engine</span><span id="qos">--</span></div>
+      <div><span>Wi-Fi blacklist</span><span id="wbl">--</span></div>
+      <div><span>Heaviest Wi-Fi link</span><span id="top">--</span></div>
+    </div>
+  </div>
+
+  <div class="bar">
+    <input type="search" id="q" class="grow" placeholder="Search name, IP or MAC  ( press / )" />
+    <div class="chips" id="chips">
+      <button class="chip on" data-f="all">All<b id="cAll">0</b></button>
+      <button class="chip" data-f="online">Online<b id="cOn">0</b></button>
+      <button class="chip" data-f="controlled">Controlled<b id="cCtl">0</b></button>
+    </div>
+    <select id="sort" title="Sort">
+      <option value="smart">Sort: smart</option>
+      <option value="name">Sort: name</option>
+      <option value="ip">Sort: IP</option>
+      <option value="signal">Sort: signal</option>
+    </select>
+  </div>
+
+  <div id="list"></div>
+
+  <details class="box" style="margin-top:18px" open>
+    <summary style="display:flex;justify-content:space-between;align-items:center;">
+      <span>Router &amp; UI Activity Log (<span id="logN">0</span>)</span>
+      <button id="copyLogBtn" type="button" style="padding:3px 9px;font-size:.78rem;">Copy Log</button>
+    </summary>
+    <div class="log" id="log"></div>
+  </details>
+</div>
+
+<div id="bulk">
+  <b id="bulkN">0 selected</b>
+  <button data-bulk="cap1">1M</button>
+  <button data-bulk="cap2">2M</button>
+  <button data-bulk="cap5">5M</button>
+  <button data-bulk="low">Low priority</button>
+  <button data-bulk="reset">Reset</button>
+  <button class="danger" data-bulk="block">Block</button>
+  <button class="quiet" data-bulk="clear">Clear</button>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<div class="back" id="confirmBack">
+  <div class="modal" style="max-width:380px">
+    <h3 id="cTitle"></h3><p id="cMsg" style="color:var(--muted)"></p>
+    <div class="row" style="justify-content:flex-end"><button id="cNo">Cancel</button><button id="cYes" class="primary">Confirm</button></div>
+  </div>
+</div>
+
+<div class="back" id="manageBack">
+  <div class="modal">
+    <h3 id="mName"></h3><div class="mono" style="color:var(--muted)" id="mSub"></div>
+
+    <div class="sec">
+      <h4>Device Name</h4>
+      <div class="row">
+        <input type="text" id="mRenameInput" style="flex:1" placeholder="Friendly name (e.g. Adham's Phone)" />
+        <button class="primary" id="mRenameSave">Save</button>
+        <button id="mRenameReset">Reset</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h4>Speed limit</h4>
+      <div class="sl"><span>Download</span><b id="mDV"></b></div><input type="range" id="mD" />
+      <div class="sl"><span>Upload</span><b id="mUV"></b></div><input type="range" id="mU" />
+      <label class="inl" style="margin-top:8px"><input type="checkbox" id="mSurf" /> Also cap web browsing (ports 80/443)</label>
+      <div class="row" style="margin-top:10px">
+        <button class="primary" id="mApply">Apply limit</button>
+        <button id="mLow">Low priority only</button>
+        <button id="mReset">Remove limit</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h4>Block websites</h4>
+      <div class="sites" id="sites">
+        <label><input type="checkbox" value="youtube.com,youtu.be,googlevideo.com" checked /> YouTube</label>
+        <label><input type="checkbox" value="tiktok.com,tiktokcdn.com,musical.ly" /> TikTok</label>
+        <label><input type="checkbox" value="facebook.com,fb.com,fbcdn.net" /> Facebook</label>
+        <label><input type="checkbox" value="instagram.com,cdninstagram.com" /> Instagram</label>
+        <label><input type="checkbox" value="x.com,twitter.com,twimg.com" /> X / Twitter</label>
+        <label><input type="checkbox" value="netflix.com,nflxvideo.net" /> Netflix</label>
+      </div>
+      <input type="text" id="mCustom" style="width:100%" placeholder="Other domains, comma separated" />
+      <div class="row" style="margin-top:10px">
+        <button class="danger" id="mBlockSites">Block sites</button>
+        <button id="mUnblockSites">Unblock sites</button>
+      </div>
+    </div>
+
+    <div class="sec">
+      <h4>Undo automatically</h4>
+      <select id="mTimer" style="width:100%">
+        <option value="0">Keep until I change it</option>
+        <option value="15">After 15 minutes</option>
+        <option value="30">After 30 minutes</option>
+        <option value="60">After 1 hour</option>
+        <option value="120">After 2 hours</option>
+      </select>
+      <small style="color:var(--muted)">Applies to the speed limit above and to a full block. The timer runs while this page is open.</small>
+      <div class="row" style="margin-top:10px">
+        <button class="danger" id="mBlockDev">Block device from Wi-Fi</button>
+      </div>
+    </div>
+
+    <div class="row" style="justify-content:flex-end;margin-top:12px"><button id="mClose">Close</button></div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const $ = (s) => document.querySelector(s);
+  const store = {
+    get: (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+    set: (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+  };
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let state = { devices: [], filters: {}, maxDownMbps: 36.9, maxUpMbps: 4.1 };
+  let prevWan = null, loading = false, filter = 'all', manageMac = null;
+  const pending = new Map();
+  const selected = new Set();
+  const history = [];
+  const names = store.get('rc.names', {});
+  let timers = store.get('rc.timers', {});
+  let logs = [];
+  let showOffline = false;
+
+  const label = (d) => d.customName || names[d.mac] || (d.hostName && d.hostName !== '--' ? d.hostName : d.mac);
+  const fmtBytes = (b) => b == null ? '--' : b / 1073741824 >= 1 ? (b / 1073741824).toFixed(2) + ' GB' : (b / 1048576).toFixed(0) + ' MB';
+  const fmtDur = (s) => !s ? '' : s >= 3600 ? Math.floor(s / 3600) + 'h ' + Math.floor(s % 3600 / 60) + 'm' : Math.floor(s / 60) + 'm';
+  const controlled = (d) => d.blocked || d.speedLimitMbps != null || d.lowPriority || d.urlBlocked;
+
+  function icon(d) {
+    const n = (label(d) + ' ' + d.hostName).toLowerCase();
+    if (/iphone|ipad|galaxy|android|phone|pixel|redmi|xiaomi|oppo|realme|huawei-|honor/.test(n)) return '📱';
+    if (/tv|roku|firestick|chromecast|bravia/.test(n)) return '📺';
+    if (/playstation|ps4|ps5|xbox|switch|nintendo/.test(n)) return '🎮';
+    if (/laptop|desktop|pc|macbook|book|win|dell|lenovo|asus|hp-/.test(n)) return '💻';
+    if (/printer|cam|echo|alexa|home|plug|bulb|iot/.test(n)) return '🔌';
+    return '🖥️';
+  }
+
+  function signal(w) {
+    if (!w || w.rssiDbm == null) return '';
+    const r = w.rssiDbm;
+    const lvl = r >= -55 ? 4 : r >= -65 ? 3 : r >= -75 ? 2 : 1;
+    const cls = lvl >= 3 ? '' : lvl === 2 ? 'mid' : 'low';
+    return `<span class="sig ${cls}" title="${r} dBm">${[1, 2, 3, 4].map((i) => `<i class="${i <= lvl ? 'f' : ''}" style="height:${i * 3}px"></i>`).join('')}</span>`;
+  }
+
+  function toast(msg, kind = '', action) {
+    const el = document.createElement('div');
+    el.className = 'toast ' + kind;
+    el.innerHTML = `<span>${esc(msg)}</span>`;
+    if (action) {
+      const b = document.createElement('button');
+      b.textContent = action.text;
+      b.onclick = () => { el.remove(); action.fn(); };
+      el.appendChild(b);
+    }
+    $('#toasts').appendChild(el);
+    setTimeout(() => el.remove(), action ? 9000 : kind === 'err' ? 8000 : 4500);
+  }
+
+  function renderLogs(serverCmds = []) {
+    const lines = [];
+    for (const c of serverCmds) {
+      lines.push(`[${c.at}] [${c.mark || (c.status === 'ok' ? '✓' : '✗')} ${c.status === 'ok' ? 'OK' : 'FAIL'}] ${c.action} — ${c.detail} (${c.ms} ms)`);
+    }
+    for (const l of logs) lines.push(l);
+    $('#logN').textContent = lines.length;
+    $('#log').innerHTML = lines.map((l) => `<div>${esc(l)}</div>`).join('');
+  }
+
+  function addLog(text) {
+    logs.unshift(`${new Date().toLocaleTimeString()}  [UI] ${text}`);
+    logs = logs.slice(0, 30);
+    renderLogs(state.activity?.recentCommands || []);
+  }
+
+  function ask(title, msg) {
+    return new Promise((res) => {
+      $('#cTitle').textContent = title; $('#cMsg').textContent = msg;
+      $('#confirmBack').classList.add('open');
+      const done = (v) => { $('#confirmBack').classList.remove('open'); res(v); };
+      $('#cYes').onclick = () => done(true); $('#cNo').onclick = () => done(false);
+    });
+  }
+
+  async function api(endpoint, payload) {
+    const res = await fetch(endpoint, payload
+      ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) }
+      : undefined);
+    const data = await res.json();
+    if (!data.ok) throw new Error(data.error || 'Request failed');
+    return data;
+  }
+
+  function setConn(ok, text) {
+    $('#conn').className = 'dot ' + (ok ? 'on' : 'err');
+    $('#connText').textContent = text;
+  }
+
+  async function load(silent) {
+    if (loading) return;
+    loading = true;
+    const btn = $('#refreshBtn'); btn.disabled = true; btn.textContent = 'Refreshing...';
+    const t0 = performance.now();
+    try {
+      const data = await api(silent ? '/api/state' : '/api/devices');
+      apply(data);
+      if (data.isMock) {
+        setConn(true, `🛡️ Virtual / Mock Sandbox (No live router traffic) · updated ${new Date().toLocaleTimeString()}`);
+      } else {
+        setConn(true, `Router online · ${Math.round(performance.now() - t0)} ms · updated ${new Date().toLocaleTimeString()}`);
+      }
+    } catch (e) {
+      setConn(false, 'Router not reachable: ' + e.message);
+      if (!silent) toast(e.message, 'err');
+    } finally {
+      loading = false; btn.disabled = false; btn.textContent = 'Refresh';
+    }
+  }
+
+  function apply(data) {
+    state = data;
+    speeds(data);
+    summary(data);
+    renderLogs(data.activity?.recentCommands || []);
+    render();
+  }
+
+  function speeds(data) {
+    const w = data.wanStats;
+    if (!w) return;
+    $('#rxSub').textContent = 'Session total ' + fmtBytes(w.rxBytes);
+    $('#txSub').textContent = 'Session total ' + fmtBytes(w.txBytes);
+    if (prevWan && w.timestamp > prevWan.timestamp) {
+      const dt = (w.timestamp - prevWan.timestamp) / 1000;
+      const rx = Math.max(0, w.rxBytes - prevWan.rxBytes) * 8 / dt / 1e6;
+      const tx = Math.max(0, w.txBytes - prevWan.txBytes) * 8 / dt / 1e6;
+      const maxD = data.maxDownMbps || 36.9, maxU = data.maxUpMbps || 4.1;
+      $('#rx').innerHTML = `${rx.toFixed(1)}<span class="unit"> Mbps · ${(rx / 8).toFixed(2)} MB/s</span>`;
+      $('#tx').innerHTML = `${tx.toFixed(1)}<span class="unit"> Mbps · ${(tx / 8).toFixed(2)} MB/s</span>`;
+      $('#rxBar').style.width = Math.min(100, rx / maxD * 100) + '%';
+      $('#txBar').style.width = Math.min(100, tx / maxU * 100) + '%';
+      history.push(rx); if (history.length > 60) history.shift();
+      drawSpark(maxD);
+    }
+    prevWan = w;
+  }
+
+  function drawSpark(max) {
+    if (history.length < 2) return;
+    const step = 300 / 59;
+    const pts = history.map((v, i) => `${(i * step).toFixed(1)},${(44 - Math.min(1, v / max) * 42).toFixed(1)}`).join(' ');
+    $('#spark').innerHTML =
+      `<polyline points="${pts}" fill="none" stroke="var(--accent)" stroke-width="1.6" vector-effect="non-scaling-stroke"/>` +
+      `<line x1="0" y1="44.5" x2="300" y2="44.5" stroke="var(--line)" vector-effect="non-scaling-stroke"/>`;
+  }
+
+  function summary(data) {
+    const dv = data.devices;
+    const on = dv.filter((d) => d.status === 'Online').length;
+    const ctl = dv.filter(controlled).length;
+    $('#cap').textContent = `${data.maxDownMbps} ↓ / ${data.maxUpMbps} ↑ Mbps`;
+    $('#onl').textContent = `${on} of ${dv.length}`;
+    $('#ctl').textContent = ctl ? `${ctl} device${ctl > 1 ? 's' : ''}` : 'none';
+    $('#qos').textContent = data.filters?.qosEnabled ? 'On' : 'Off (turns on when you set a limit)';
+    $('#wbl').textContent = data.filters?.wlanEnabled ? 'On' : 'Off (turns on when you block)';
+    const best = dv.filter((d) => d.wifiStats).sort((a, b) => (b.wifiStats.rxRateMbps + b.wifiStats.txRateMbps) - (a.wifiStats.rxRateMbps + a.wifiStats.txRateMbps))[0];
+    $('#top').textContent = best ? `${label(best)} · ${best.wifiStats.rxRateMbps} Mbps` : '--';
+    $('#cAll').textContent = dv.length; $('#cOn').textContent = on; $('#cCtl').textContent = ctl;
+  }
+
+  function sorted(list) {
+    const how = $('#sort').value;
+    const byName = (a, b) => label(a).localeCompare(label(b));
+    const byIp = (a, b) => a.ip.localeCompare(b.ip, undefined, { numeric: true });
+    if (how === 'name') return list.sort(byName);
+    if (how === 'ip') return list.sort(byIp);
+    if (how === 'signal') return list.sort((a, b) => (b.wifiStats?.rssiDbm ?? -999) - (a.wifiStats?.rssiDbm ?? -999));
+    return list.sort(byIp);
+  }
+
+  function cardHtml(d) {
+    const p = pending.get(d.mac);
+    const w = d.wifiStats;
+    const tm = timers[d.mac];
+    const tags = [
+      d.blocked ? '<span class="tag t-bad">Blocked</span>' : '',
+      d.downLimitMbps != null ? `<span class="tag t-warn">Down ${d.downLimitMbps}M${d.upLimitMbps != null ? ' / Up ' + d.upLimitMbps + 'M' : ''}</span>` : '',
+      d.lowPriority && d.downLimitMbps == null ? '<span class="tag t-vio">Low priority</span>' : '',
+      d.urlBlocked ? '<span class="tag t-bad">Sites blocked</span>' : '',
+      tm ? `<span class="tag t-mute">resets in ${Math.max(1, Math.round((tm.at - Date.now()) / 60000))}m</span>` : '',
+      p ? `<span class="tag t-ok">${esc(p)}</span>` : '',
+    ].join(' ');
+    const dis = p ? 'disabled' : '';
+    const lim = d.speedLimitMbps != null || d.lowPriority;
+    return `
+    <div class="card ${d.blocked ? 'blocked' : controlled(d) ? 'limited' : ''} ${p ? 'pending' : ''} ${d.status !== 'Online' ? 'offline' : ''}" data-mac="${esc(d.mac)}">
+      <div><input type="checkbox" class="sel" ${selected.has(d.mac) ? 'checked' : ''} aria-label="Select" /></div>
+      <div style="display:flex;gap:12px;align-items:center;min-width:0">
+        <div class="ico">${icon(d)}</div>
+        <div style="min-width:0">
+          <div class="name">${esc(label(d))} <button class="edit" data-a="rename" title="Rename">✎</button> ${tags}</div>
+          <div class="meta">
+            <span class="mono">${esc(d.ip)}</span><span class="mono">${esc(d.mac)}</span>
+            <span>${esc(d.portType)} ${esc(d.port)}</span>
+            ${w ? `<span>${signal(w)} ${w.rssiDbm ?? '--'} dBm</span><span>${w.txRateMbps}/${w.rxRateMbps} Mbps link</span>${w.uptimeSec ? `<span>${fmtDur(w.uptimeSec)}</span>` : ''}` : ''}
+          </div>
+        </div>
+      </div>
+      <div class="acts">
+        <button ${dis} data-a="cap" data-v="1">1M</button>
+        <button ${dis} data-a="cap" data-v="2">2M</button>
+        <button ${dis} data-a="cap" data-v="5">5M</button>
+        <button ${dis} data-a="low">Low</button>
+        ${lim ? `<button ${dis} data-a="reset">Reset</button>` : ''}
+        <button ${dis} data-a="manage">Manage</button>
+        <button ${dis} class="${d.blocked ? 'good' : 'danger'}" data-a="block">${d.blocked ? 'Unblock' : 'Block'}</button>
+      </div>
+    </div>`;
+  }
+
+  function render() {
+    const q = $('#q').value.trim().toLowerCase();
+    let list = state.devices.filter((d) => {
+      if (filter === 'online' && d.status !== 'Online') return false;
+      if (filter === 'controlled' && !controlled(d)) return false;
+      if (!q) return true;
+      return label(d).toLowerCase().includes(q) || d.ip.includes(q) || d.mac.toLowerCase().includes(q) || d.hostName.toLowerCase().includes(q);
+    });
+    list = sorted(list);
+
+    const attn = list.filter(controlled);
+    const online = list.filter((d) => !controlled(d) && d.status === 'Online');
+    const off = list.filter((d) => !controlled(d) && d.status !== 'Online');
+
+    let html = '';
+    if (!list.length) {
+      html = `<div class="empty">${state.devices.length ? 'No device matches this filter.' : 'No devices loaded yet. Press Refresh.'}</div>`;
+    } else {
+      if (attn.length) html += `<div class="group-h">Under control (${attn.length})</div>` + attn.map(cardHtml).join('');
+      if (online.length) html += `<div class="group-h">Online (${online.length})</div>` + online.map(cardHtml).join('');
+      if (off.length) {
+        const open = showOffline || q || filter !== 'all';
+        html += `<div class="group-h fold" data-fold>${open ? '▾' : '▸'} Offline (${off.length})</div>` + (open ? off.map(cardHtml).join('') : '');
+      }
+    }
+    $('#list').innerHTML = html;
+    $('#bulk').classList.toggle('show', selected.size > 0);
+    $('#bulkN').textContent = selected.size + ' selected';
+  }
+
+  const find = (mac) => state.devices.find((d) => d.mac === mac);
+
+  const checks = {
+    '/api/limit': (d) => d.downLimitMbps != null || d.upLimitMbps != null || d.surfLimitMbps != null,
+    '/api/low-priority': (d) => d.lowPriority,
+    '/api/unlimit': (d) => d.speedLimitMbps == null && !d.lowPriority,
+    '/api/block': (d) => d.blocked,
+    '/api/unblock': (d) => !d.blocked,
+    '/api/url-block': (d) => d.urlBlocked,
+    '/api/url-unblock': (d) => !d.urlBlocked,
+  };
+
+  async function run(endpoint, payload, text, done, opts = {}) {
+    const mac = payload.mac.toUpperCase();
+    pending.set(mac, text); render();
+    addLog(`${text} ${mac}`);
+    try {
+      const data = await api(endpoint, payload);
+      apply(data);
+      const d = find(mac);
+      const ok = !d || !checks[endpoint] || checks[endpoint](d, payload);
+      if (ok) {
+        toast(done, 'ok', opts.undo && { text: 'Undo', fn: opts.undo });
+        addLog('Confirmed: ' + done);
+      } else {
+        const m = `The router replied OK but ${label(d)} does not show the change. It may be ignoring this setting.`;
+        toast(m, 'warn'); addLog('NOT CONFIRMED: ' + done);
+      }
+      return ok;
+    } catch (e) {
+      toast(e.message, 'err'); addLog('Failed: ' + e.message);
+      try {
+        const st = await api('/api/state');
+        renderLogs(st.activity?.recentCommands || []);
+      } catch {}
+      return false;
+    } finally {
+      pending.delete(mac); render();
+    }
+  }
+
+  function setTimer(mac, act, minutes) {
+    if (!minutes) { delete timers[mac]; } else { timers[mac] = { act, at: Date.now() + minutes * 60000 }; }
+    store.set('rc.timers', timers);
+  }
+
+  const doCap = (mac, mbps, minutes = 0) => {
+    setTimer(mac, 'unlimit', minutes);
+    return run('/api/limit', { mac, downMbps: mbps }, `Limiting to ${mbps}M`, `${label(find(mac) || { mac })} limited to ${mbps} Mbps`,
+      { undo: () => doReset(mac) });
+  };
+  const doLow = (mac) => run('/api/low-priority', { mac }, 'Setting low priority', `${label(find(mac) || { mac })} set to low priority`, { undo: () => doReset(mac) });
+  const doReset = (mac) => { setTimer(mac, null, 0); return run('/api/unlimit', { mac }, 'Removing limit', `${label(find(mac) || { mac })} back to full speed`); };
+  const doBlock = async (mac, minutes = 0, skipAsk = false) => {
+    const d = find(mac); if (!d) return;
+    if (!d.blocked && !skipAsk && !(await ask('Block this device?', `${label(d)} will lose Wi-Fi access until you unblock it.`))) return;
+    if (d.blocked) { setTimer(mac, null, 0); return run('/api/unblock', { mac }, 'Unblocking', `${label(d)} unblocked`); }
+    setTimer(mac, 'unblock', minutes);
+    return run('/api/block', { mac, port: d.port, portType: d.portType, deviceName: label(d) }, 'Blocking', `${label(d)} blocked`, { undo: () => doBlock(mac, 0, true) });
+  };
+
+  async function saveRename(mac, newName) {
+    try {
+      const clean = String(newName || '').trim();
+      const data = await api('/api/rename', { mac, name: clean });
+      if (clean) names[mac] = clean; else delete names[mac];
+      store.set('rc.names', names);
+      apply(data);
+      toast(clean ? `Renamed to "${clean}"` : 'Reset to router hostname', 'ok');
+    } catch (e) {
+      toast(e.message, 'err');
+    }
+  }
+
+  $('#list').addEventListener('click', (e) => {
+    const fold = e.target.closest('[data-fold]');
+    if (fold) { showOffline = !showOffline; return render(); }
+    const card = e.target.closest('.card'); if (!card) return;
+    const mac = card.dataset.mac;
+    if (e.target.classList.contains('sel')) {
+      e.target.checked ? selected.add(mac) : selected.delete(mac);
+      $('#bulk').classList.toggle('show', selected.size > 0);
+      $('#bulkN').textContent = selected.size + ' selected';
+      return;
+    }
+    const b = e.target.closest('button[data-a]'); if (!b) return;
+    const a = b.dataset.a;
+    if (a === 'cap') doCap(mac, +b.dataset.v);
+    else if (a === 'low') doLow(mac);
+    else if (a === 'reset') doReset(mac);
+    else if (a === 'block') doBlock(mac);
+    else if (a === 'manage') openManage(mac);
+    else if (a === 'rename') {
+      const d = find(mac);
+      const v = prompt('Friendly name (empty = use router name):', label(d));
+      if (v === null) return;
+      saveRename(mac, v);
+    }
+  });
+
+  $('#bulk').addEventListener('click', async (e) => {
+    const k = e.target.dataset.bulk; if (!k) return;
+    const macs = [...selected];
+    if (k === 'clear') { selected.clear(); return render(); }
+    if (k === 'block' && !(await ask('Block selected devices?', `${macs.length} device(s) will lose Wi-Fi access.`))) return;
+    for (const mac of macs) {
+      if (k.startsWith('cap')) await doCap(mac, +k.slice(3));
+      else if (k === 'low') await doLow(mac);
+      else if (k === 'reset') await doReset(mac);
+      else if (k === 'block' && !(find(mac) || {}).blocked) await doBlock(mac, 0, true);
+    }
+    selected.clear(); render();
+  });
+
+  function openManage(mac) {
+    const d = find(mac); if (!d) return;
+    manageMac = mac;
+    const maxD = state.maxDownMbps || 36.9, maxU = state.maxUpMbps || 4.1;
+    $('#mName').textContent = label(d);
+    $('#mSub').textContent = `${d.ip} · ${d.mac}`;
+    $('#mRenameInput').value = d.customName || names[mac] || '';
+    const D = $('#mD'), U = $('#mU');
+    D.min = 0.5; D.step = 0.5; D.max = maxD; D.value = d.downLimitMbps ?? maxD;
+    U.min = 0.2; U.step = 0.1; U.max = maxU; U.value = d.upLimitMbps ?? maxU;
+    $('#mSurf').checked = !!d.surfLimitMbps;
+    $('#mTimer').value = '0';
+    $('#mBlockDev').textContent = d.blocked ? 'Unblock device' : 'Block device from Wi-Fi';
+    syncSliders();
+    $('#manageBack').classList.add('open');
+  }
+  const closeManage = () => $('#manageBack').classList.remove('open');
+  function syncSliders() {
+    const d = +$('#mD').value, u = +$('#mU').value;
+    $('#mDV').textContent = `${d} Mbps (${(d / 8).toFixed(2)} MB/s)`;
+    $('#mUV').textContent = `${u} Mbps (${(u / 8).toFixed(2)} MB/s)`;
+  }
+  $('#mD').oninput = $('#mU').oninput = syncSliders;
+  $('#mClose').onclick = closeManage;
+  $('#manageBack').addEventListener('click', (e) => { if (e.target.id === 'manageBack') closeManage(); });
+
+  $('#mRenameSave').onclick = () => {
+    const val = $('#mRenameInput').value.trim();
+    saveRename(manageMac, val);
+    $('#mName').textContent = val || label(find(manageMac));
+  };
+  $('#mRenameReset').onclick = () => {
+    $('#mRenameInput').value = '';
+    saveRename(manageMac, '');
+    $('#mName').textContent = label(find(manageMac));
+  };
+
+  $('#mApply').onclick = () => {
+    const mac = manageMac, down = +$('#mD').value, up = +$('#mU').value, mins = +$('#mTimer').value;
+    closeManage(); setTimer(mac, 'unlimit', mins);
+    run('/api/limit', { mac, downMbps: down, upMbps: up, surfMbps: $('#mSurf').checked ? down : null },
+      `Limiting to ${down}M`, `${label(find(mac))} set to ${down} down / ${up} up Mbps`, { undo: () => doReset(mac) });
+  };
+  $('#mLow').onclick = () => { const m = manageMac; closeManage(); doLow(m); };
+  $('#mReset').onclick = () => { const m = manageMac; closeManage(); doReset(m); };
+  $('#mBlockDev').onclick = () => { const m = manageMac, mins = +$('#mTimer').value; closeManage(); doBlock(m, mins); };
+  $('#mBlockSites').onclick = () => {
+    const mac = manageMac;
+    const urls = [...document.querySelectorAll('#sites input:checked')].map((c) => c.value).join(',')
+      .concat(',', $('#mCustom').value).split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
+    if (!urls.length) return toast('Pick at least one site.', 'warn');
+    const d = find(mac); closeManage();
+    run('/api/url-block', { mac, deviceName: label(d), urls }, 'Blocking sites', `Sites blocked for ${label(d)}`);
+  };
+  $('#mUnblockSites').onclick = () => { const mac = manageMac; closeManage(); run('/api/url-unblock', { mac }, 'Unblocking sites', `Sites unblocked for ${label(find(mac))}`); };
+
+  setInterval(async () => {
+    if (pending.size) return;
+    const now = Date.now();
+    for (const [mac, t] of Object.entries(timers)) {
+      if (t.at > now) continue;
+      delete timers[mac]; store.set('rc.timers', timers);
+      if (t.act === 'unlimit') await doReset(mac);
+      else if (t.act === 'unblock') { const d = find(mac); if (d && d.blocked) await doBlock(mac, 0, true); }
+    }
+  }, 10000);
+
+  $('#copyLogBtn').onclick = async (e) => {
+    e.preventDefault();
+    try {
+      await navigator.clipboard.writeText($('#log').innerText);
+      e.target.textContent = 'Copied!';
+      setTimeout(() => { e.target.textContent = 'Copy Log'; }, 1500);
+    } catch { toast('Press Ctrl+C to copy log', 'warn'); }
+  };
+
+  $('#refreshBtn').onclick = () => load(false);
+  $('#q').oninput = render;
+  $('#sort').onchange = render;
+  $('#chips').addEventListener('click', (e) => {
+    const b = e.target.closest('.chip'); if (!b) return;
+    filter = b.dataset.f;
+    document.querySelectorAll('.chip').forEach((c) => c.classList.toggle('on', c === b));
+    render();
+  });
+  let autoT = null;
+  $('#auto').onchange = (e) => {
+    clearInterval(autoT);
+    if (e.target.checked) autoT = setInterval(() => { if (!document.hidden && !pending.size) load(true); }, 5000);
+  };
+  document.addEventListener('keydown', (e) => {
+    if (e.target.matches('input, select, textarea')) { if (e.key === 'Escape') e.target.blur(); return; }
+    if (e.key === '/') { e.preventDefault(); $('#q').focus(); }
+    else if (e.key.toLowerCase() === 'r') load(false);
+    else if (e.key === 'Escape') { closeManage(); selected.clear(); render(); }
+  });
+
+  load(false);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,19 @@
+# Secrets & local state
+.env
+data/
+node_modules/
+*.log
+
+# Router dumps, personal transcripts, and analysis notes
+router-dump/
+public/router-analysis-combined.txt
+*.txt
+
+# Standalone investigation/bypass/test scripts
+bypass-speedlimit.mjs
+combine-dump.mjs
+decrypt-config.mjs
+fetch-config.mjs
+scrape-router.mjs
+simulate-dangerous-vectors.mjs
+test.mjs

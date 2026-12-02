@@ -1,0 +1,10 @@
+{
+  "name": "router-device-blocker",
+  "version": "1.0.0",
+  "description": "Local web dashboard to view and block/unblock devices on Huawei DN8245V-56",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "mock": "node server.mjs --mock"
+  }
+}
